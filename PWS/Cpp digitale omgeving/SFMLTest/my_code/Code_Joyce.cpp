@@ -13,11 +13,13 @@ float snelheid = 0.f; //De snelheid instellen
 float afstand = 0.f; //De afstand instellen
 const float maxSnelheid = 800.f; //De maximale snelheid instellen
 const float minSnelheid = 0.f; //De minimale snelheid instellen
+
 int main() 
 { sf::RenderWindow raampje(
         sf::VideoMode(1800, 1200),            //Het venster maken (raampje), en de grootte instellen
         "raampje"
     );
+    
 sf::RectangleShape car({50.f,100.f});  //Auto maken, en de grootte instellen
 car.setFillColor(sf::Color::Black);    //De kleur van de auto instellen
 car.setPosition(400.f, 450.f);     //De positie van de auto instellen

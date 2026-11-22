@@ -16,9 +16,16 @@ add_executable(${TARGET_NAME} "${SOURCE_FILE}")
 target_include_directories(${TARGET_NAME} PRIVATE "${SFML_ROOT}/include")
 
 target_link_libraries(${TARGET_NAME} PRIVATE
-    "${SFML_ROOT}/lib/sfml-graphics.lib"
-    "${SFML_ROOT}/lib/sfml-window.lib"
-    "${SFML_ROOT}/lib/sfml-system.lib"
+
+    debug "${SFML_ROOT}/lib/sfml-graphics-d.lib"
+    optimized "${SFML_ROOT}/lib/sfml-graphics.lib"
+
+    debug "${SFML_ROOT}/lib/sfml-window-d.lib"
+    optimized "${SFML_ROOT}/lib/sfml-window.lib"
+
+    debug "${SFML_ROOT}/lib/sfml-system-d.lib"
+    optimized "${SFML_ROOT}/lib/sfml-system.lib"
+
 )
 
 add_custom_command(TARGET ${TARGET_NAME} POST_BUILD

@@ -17,4 +17,4 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& ".\build\$targetName.exe"
+& ".\build\Debug\$targetName.exe"
