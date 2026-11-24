@@ -40,17 +40,22 @@ sf::Vector2f rotateV(sf::Vector2f V, float hoek)
     return {V.x * std::cos(hoek) - V.y * std::sin(hoek),
             V.x * std::sin(hoek) + V.y * std::cos(hoek)};
 }
+
 class Jeft_AI 
 {
     private: //private is van het object zelf en die kan je alleen aanpassen met functies uit public
         sf::Texture Jeft_AI_texture;
         sf::Sprite Jeft_AI_sprite;
+        sf::RectangleShape hitbox_rect;
         sf::Vector2f position = {500.0f, 800.0f};
         float Loc_width; float wanted_width = 30.f; float width;
         float Loc_height; float wanted_height = 90.f; float height;
+        float left; float top;
+        sf::Vector2f TL; sf::Vector2f TR; sf::Vector2f BL; sf::Vector2f BR;
+        sf::ConvexShape hitbox; sf::ConvexShape rotated_hitbox;
         sf::Vector2f WL; sf::Vector2f WR;
-        sf::Vector2f rotation;
         float SL=0; float SR=0;
+        float AL=0; float AR=0;
         float D; float r; float H; float dH; sf::Vector2f M;
         sf::Vector2f ER; sf::Vector2f EL;
 
@@ -63,7 +68,7 @@ class Jeft_AI
             } 
             Jeft_AI_sprite.setTexture(Jeft_AI_texture);
 
-
+            //dit voelt zo scuffed, maar het werkt en ik ben bang om het aan te raken
             sf::FloatRect Loc_bounds = Jeft_AI_sprite.getLocalBounds();
             Loc_width = Loc_bounds.width;
             Loc_height = Loc_bounds.height;
@@ -76,6 +81,13 @@ class Jeft_AI
             sf::FloatRect bounds = Jeft_AI_sprite.getGlobalBounds();
             width = bounds.width;
             height = bounds.height;
+            left = bounds.left - position.x;
+            top = bounds.top - position.y;
+
+            hitbox_rect.setSize({width,height});
+
+            TL = {left, top}; TR = {left+width, top}; BL = {left,top+height}; BR = {left+width,top+height};
+            hitbox.setPointCount(4); hitbox.setFillColor(sf::Color::Red);
 
             H = std::atan2(WR.y - WL.y,
                            WR.x - WL.x);
@@ -87,23 +99,44 @@ class Jeft_AI
 
         void move(sf::RenderWindow& window) //voor vrijving kan ik de rotatie van de auto vergelijken met dH en daarmee SR of SL verminderen
         {
-            SL = 50.0f * dt;
-            SR = 0.0f * dt;
+
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::N))
+            {SL = -20;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::J))
+            {SL = -10;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::I))
+            {SL = 10;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Num9))
+            {SL = 30;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::M))
+            {SR = -20;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::K))
+            {SR = -10;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::O))
+            {SR = 10;}
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Num0))
+            {SR = 30;}            
+
+            float dev_speed = 5;
+
+            AL = SL * dev_speed * dt;
+            AR = SR * dev_speed * dt;
 
             position = Jeft_AI_sprite.getPosition();
 
-            D = std::sqrt(std::pow(WL.x - WR.x, 2) +
-                          std::pow(WL.y - WR.y, 2));
+            D = width;
 
-            dH = (SL - SR) / D;
+            dH = (AL - AR) / D;
+
+            //std::cout << "SL: " << SL << " SR: " << SR << " dH: " << dH << " H: " << H << "\n";
 
             if (std::abs(dH) < 0.0001f)
             {
-                position += rotateV({0.f, -SL}, H);
+                position += rotateV({0.f, -AL}, H);
             }
             else
             {
-                r = SR / dH;
+                r = AR / dH;
 
                 M = WR + rotateV({r, 0.f}, H);
 
@@ -122,8 +155,19 @@ class Jeft_AI
             Jeft_AI_sprite.setRotation(to_deg(H));
             Jeft_AI_sprite.setPosition(position);
 
+            hitbox_rect.setPosition(position);
+            hitbox_rect.setRotation(to_deg(H));
+
+            hitbox.setPoint(0, rotateV(TL,H)+position); hitbox.setPoint(1, rotateV(TR,H)+position); hitbox.setPoint(2, rotateV(BR,H)+position); hitbox.setPoint(3, rotateV(BL,H)+position);
+            window.draw(hitbox);
+
             maak_stip("WL", WL, 15, window);
             maak_stip("WR", WR, 15, window);
+        }
+
+        bool check_colision()
+        {
+            
         }
 
         void draw_HIM(sf::RenderWindow& window)
@@ -162,9 +206,6 @@ int main()
         
         dt = klok.restart().asSeconds(); 
         Jeft_AI_obj.move(raampje);
-        //std::cout << "rotatie   " << Jeft_AI_obj.GetRotation() << "\n";
-
-        //update game
 
         Jeft_AI_obj.draw_HIM(raampje);
         raampje.display();
