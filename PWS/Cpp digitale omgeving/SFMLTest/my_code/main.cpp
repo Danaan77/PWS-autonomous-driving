@@ -17,8 +17,6 @@ void maak_stip(std::string naam, sf::Vector2f positie, float radius, sf::RenderW
         stip.setOrigin(radius, radius);
         stip.setPosition(positie);
         window.draw(stip);
-        //sf::Vector2f hier = stip.getOrigin();
-        //std::cout << hier.x << "   " << hier.y << "\n";
     }
 
 float to_rad(float degrees)
@@ -33,24 +31,27 @@ float to_deg(float rad)
 
 sf::Vector2f multV(sf::Vector2f a, sf::Vector2f b)
 {
-    return {
-        a.x * b.x,
-        a.y * b.y
-    };
+    return {a.x * b.x,
+            a.y * b.y};
+}
+
+sf::Vector2f rotateV(sf::Vector2f V, float hoek)
+{
+    return {V.x * std::cos(hoek) - V.y * std::sin(hoek),
+            V.x * std::sin(hoek) + V.y * std::cos(hoek)};
 }
 class Jeft_AI 
 {
     private: //private is van het object zelf en die kan je alleen aanpassen met functies uit public
         sf::Texture Jeft_AI_texture;
         sf::Sprite Jeft_AI_sprite;
-        sf::Vector2f position = {1400.0f, 800.0f};
-        float Loc_width; float wanted_width = 80.f; float width;
-        float Loc_height; float wanted_height = 230.f; float height;
-        float left_wheel_speed; float right_wheel_speed;
+        sf::Vector2f position = {500.0f, 800.0f};
+        float Loc_width; float wanted_width = 30.f; float width;
+        float Loc_height; float wanted_height = 90.f; float height;
         sf::Vector2f WL; sf::Vector2f WR;
         sf::Vector2f rotation;
-        float SL; float SR;
-        float D; float r; float H; sf::Vector2f M;
+        float SL=0; float SR=0;
+        float D; float r; float H; float dH; sf::Vector2f M;
         sf::Vector2f ER; sf::Vector2f EL;
 
     public: //functies uit public kunnen worden gecalld vanuit main()
@@ -76,36 +77,53 @@ class Jeft_AI
             width = bounds.width;
             height = bounds.height;
 
-            WL = position + multV(sf::Vector2f{-0.5f * width, -0.5f * height}, rotation);
-            WR = position + multV(sf::Vector2f{0.5f * width, -0.5f * height}, rotation);
+            H = std::atan2(WR.y - WL.y,
+                           WR.x - WL.x);
 
-            SL = 1;
-            SR = 2;
+            WL = position + rotateV({-D * 0.5f, -height * 0.5f}, H);
+            WR = position + rotateV({D * 0.5f, -height * 0.5f}, H);
+
         }
 
-        void move(sf::RenderWindow& window)
+        void move(sf::RenderWindow& window) //voor vrijving kan ik de rotatie van de auto vergelijken met dH en daarmee SR of SL verminderen
         {
+            SL = 50.0f * dt;
+            SR = 0.0f * dt;
+
             position = Jeft_AI_sprite.getPosition();
-            rotation = {cos(to_rad(Jeft_AI_sprite.getRotation())),sin(to_rad(Jeft_AI_sprite.getRotation())+pi/2)};
-            
-            D = sqrt(pow((WL.x-WR.x),2)+pow((WL.y-WR.y),2));
-            r = SR * D / (SL - SR);
-            H = std::atan((WL.y-WR.y)/(WL.x-WR.x));
-            M = WR + sf::Vector2f(r*cos(H),r*sin(H));
-            float negative_factor = (WR.x > WL.x ? -1 : 1);
 
-            ER = M + multV(sf::Vector2f{r*cos(H-SR/r),r*sin(H-SR/r)}, (WR.x > WL.x ? sf::Vector2f{-1,-1} : sf::Vector2f{1,1}));
-            EL = M + multV(sf::Vector2f{(r+D)*cos(H-SL/(r+D)),(r+D)*sin(H-SL/(r+D))}, (WR.x > WL.x ? sf::Vector2f{-1,-1} : sf::Vector2f{1,1}));
+            D = std::sqrt(std::pow(WL.x - WR.x, 2) +
+                          std::pow(WL.y - WR.y, 2));
 
-            rotation = sf::Vector2f{std::acos(to_deg(H)), std::asin(to_deg(H))};
-            position = ER - multV((ER - EL), sf::Vector2f{0.5,0.5}) - multV(sf::Vector2f{0, height}, rotation);
+            dH = (SL - SR) / D;
 
-            WL = position + multV(sf::Vector2f{-0.5f * width, -0.5f * height}, rotation);
-            WR = position + multV(sf::Vector2f{0.5f * width, -0.5f * height}, rotation); 
+            if (std::abs(dH) < 0.0001f)
+            {
+                position += rotateV({0.f, -SL}, H);
+            }
+            else
+            {
+                r = SR / dH;
 
-            maak_stip("WL", WL, 20, window);
-            maak_stip("WR", WR, 20, window);
-            //Jeft_AI_sprite.rotate(dt*10);
+                M = WR + rotateV({r, 0.f}, H);
+
+                ER = M + rotateV(WR - M, dH);
+                EL = M + rotateV(WL - M, dH);
+
+                H = std::atan2(ER.y - EL.y,
+                               ER.x - EL.x);
+
+                position = multV(ER + EL, sf::Vector2f{0.5f,0.5f}) + rotateV({0.f, height * 0.5f}, H);
+            }
+
+            WL = position + rotateV({-D * 0.5f, -height * 0.5f}, H);
+            WR = position + rotateV({D * 0.5f, -height * 0.5f}, H);
+
+            Jeft_AI_sprite.setRotation(to_deg(H));
+            Jeft_AI_sprite.setPosition(position);
+
+            maak_stip("WL", WL, 15, window);
+            maak_stip("WR", WR, 15, window);
         }
 
         void draw_HIM(sf::RenderWindow& window)
