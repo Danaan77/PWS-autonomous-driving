@@ -4,10 +4,12 @@
 #include <cmath>
 #include <string>
 #include <chrono>
+#include <ctime>
 
 sf::Clock klok;
 float dt;
 float pi = 3.14159265359;
+sf::Vector2f screen = {1600.f, 1200.f};
 
 struct muur_en_range 
 {
@@ -16,14 +18,24 @@ struct muur_en_range
 };
 
 float to_rad(float degrees)
-    {
-        return degrees * pi / 180;
-    }
+{
+    return degrees * pi / 180;
+}
 
 float to_deg(float rad)
-    {
-        return rad / pi * 180;
-    }
+{
+    return rad / pi * 180;
+}
+
+float to_float(int getal)
+{
+    return static_cast<float>(getal);
+}
+
+int to_int(float getal)
+{
+    return static_cast<int>(getal);
+}
 
 sf::Vector2f multV(sf::Vector2f a, sf::Vector2f b)
 {
@@ -69,8 +81,12 @@ std::vector <sf::Vector2f> get_axis_square(sf::Vector2f S1[4], sf::Vector2f S2[4
     return axis;
 }
 
+int random(int min, int max)
+{  
+    return rand() % (max - min + 1) + min;
+}
 
-void maak_stip(std::string naam, sf::Vector2f positie, float radius, bool fill, sf::RenderWindow& window)
+void maak_stip(sf::Vector2f positie, float radius, bool fill, sf::RenderWindow& window, std::string naam="stip")
 {
     sf::CircleShape stip(radius);
     float Thickness = 5;
@@ -88,7 +104,7 @@ void maak_stip(std::string naam, sf::Vector2f positie, float radius, bool fill, 
     window.draw(stip);
 }
 
-muur_en_range maak_vierkant(std::string naam, sf::Vector2f positie, float rotatie, sf::Vector2f afmetingen, sf::RenderWindow& window)
+muur_en_range maak_vierkant(sf::Vector2f positie, float rotatie, sf::Vector2f afmetingen, sf::RenderWindow& window, std::string naam="muur")
 {
     sf::ConvexShape muur(4);
 
@@ -108,7 +124,7 @@ muur_en_range maak_vierkant(std::string naam, sf::Vector2f positie, float rotati
 
     float range = std::max(std::max(magV(TL), magV(TR)), std::max(magV(BL), magV(BR))) + 5.f;
 
-    maak_stip("range", positie, range, false, window);
+    maak_stip(positie, range, false, window);
 
     return {muur, range};
 }
@@ -234,8 +250,8 @@ class Jeft_AI
             hitbox.setPoint(0, rotateV(TL,H)+position); hitbox.setPoint(1, rotateV(TR,H)+position); hitbox.setPoint(2, rotateV(BR,H)+position); hitbox.setPoint(3, rotateV(BL,H)+position);
             window.draw(hitbox);
 
-            maak_stip("WL", WL, 15, true, window);
-            maak_stip("WR", WR, 15, true, window);
+            maak_stip(WL, 15, true, window, "WL");
+            maak_stip(WR, 15, true, window, "WR");
         }
 
         bool check_colision()
@@ -261,12 +277,29 @@ class Jeft_AI
 
 int main()
 {
+    srand(static_cast<unsigned int>(time(nullptr)));
     sf::Event event;
     sf::RenderWindow raampje(
-        sf::VideoMode(1800, 1200),
+        sf::VideoMode(screen.x, screen.y),
         "raampje"
     );
     Jeft_AI Jeft_AI_obj;
+
+    sf::Vector2f regios = {5.f, 4.f};
+    int muren = regios.x * regios.y;
+    sf::Vector2f regio = {screen.x/regios.x, screen.y/regios.y};
+
+    for (float i=0; i < regios.x; i++)
+    {
+        for (float j=0; j<regios.y; j++)
+        {
+            sf::Vector2f positie = {i*regio.x + random(0, to_int(regio.x)),j*regio.y + random(0, to_int(regio.y))};
+            float rotatie =  to_rad(random(0,360));
+            sf::Vector2f afmeting = {random(0, to_int(regio.x *0.5)),random(0, to_int(regio.y *0.5))};
+
+            maak_vierkant(positie, rotatie, afmeting, raampje);
+        }
+    }
 
     while (raampje.isOpen())
     {
@@ -278,7 +311,6 @@ int main()
         raampje.clear();
         
         dt = klok.restart().asSeconds(); 
-        maak_vierkant("test", sf::Vector2f{200,200}, to_rad(60.f), sf::Vector2f{100,20}, raampje);
         Jeft_AI_obj.move(raampje);
 
         Jeft_AI_obj.draw_HIM(raampje);
