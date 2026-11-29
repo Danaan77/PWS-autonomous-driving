@@ -9,15 +9,11 @@ sf::Clock klok;
 float dt;
 float pi = 3.14159265359;
 
-
-void maak_stip(std::string naam, sf::Vector2f positie, float radius, sf::RenderWindow& window)
-    {
-        sf::CircleShape stip(radius);
-        stip.setFillColor(sf::Color::Green);
-        stip.setOrigin(radius, radius);
-        stip.setPosition(positie);
-        window.draw(stip);
-    }
+struct muur_en_range 
+{
+    sf::ConvexShape muur;
+    float range;
+};
 
 float to_rad(float degrees)
     {
@@ -40,6 +36,83 @@ sf::Vector2f rotateV(sf::Vector2f V, float hoek)
     return {V.x * std::cos(hoek) - V.y * std::sin(hoek),
             V.x * std::sin(hoek) + V.y * std::cos(hoek)};
 }
+
+int dot(sf::Vector2f a,sf::Vector2f b)
+{
+    return a.x * b.x + a.y * b.y;
+}
+
+float magV(sf::Vector2f V)
+{
+    return std::sqrt(V.x * V.x + V.y * V.y);
+}
+
+sf::Vector2f unitV(sf::Vector2f V) 
+{
+    float magnitude = magV(V);
+    
+    if (magnitude > 0.f) {
+        return sf::Vector2f(V.x / magnitude, V.y / magnitude);
+    }
+    
+    return sf::Vector2f(0.f, 0.f);
+}
+
+
+std::vector <sf::Vector2f> get_axis_square(sf::Vector2f S1[4], sf::Vector2f S2[4])
+{
+    std::vector <sf::Vector2f> axis;
+    axis[0] = unitV(S1[2]-S1[1]);
+    axis[1] = unitV(S1[4]-S1[1]);
+    axis[2] = unitV(S2[2]-S2[1]);
+    axis[3] = unitV(S2[4]-S2[1]);
+    return axis;
+}
+
+
+void maak_stip(std::string naam, sf::Vector2f positie, float radius, bool fill, sf::RenderWindow& window)
+{
+    sf::CircleShape stip(radius);
+    float Thickness = 5;
+    if (fill == true) 
+    {stip.setFillColor(sf::Color::Green);
+     stip.setOrigin(radius, radius);}
+    else 
+    {stip.setFillColor(sf::Color::Transparent); 
+     stip.setOutlineColor(sf::Color::Green); 
+     stip.setOutlineThickness(Thickness);
+     stip.setRadius(radius-Thickness);
+     stip.setOrigin(radius-Thickness, radius-Thickness);}
+
+    stip.setPosition(positie);
+    window.draw(stip);
+}
+
+muur_en_range maak_vierkant(std::string naam, sf::Vector2f positie, float rotatie, sf::Vector2f afmetingen, sf::RenderWindow& window)
+{
+    sf::ConvexShape muur(4);
+
+    float width = afmetingen.x;
+    float height = afmetingen.y;
+    float left = -width/2;
+    float top = -height/2;
+
+    sf::Vector2f TL = {left, top}; sf::Vector2f TR = {left+width, top}; sf::Vector2f BL = {left,top+height}; sf::Vector2f BR = {left+width,top+height};
+    muur.setFillColor(sf::Color::White);
+
+    muur.setPoint(0, rotateV(TL,rotatie)+positie); 
+    muur.setPoint(1, rotateV(TR,rotatie)+positie); 
+    muur.setPoint(2, rotateV(BR,rotatie)+positie); 
+    muur.setPoint(3, rotateV(BL,rotatie)+positie);
+    window.draw(muur);
+
+    float range = std::max(std::max(magV(TL), magV(TR)), std::max(magV(BL), magV(BR))) + 5.f;
+
+    maak_stip("range", positie, range, false, window);
+
+    return {muur, range};
+}
+
 
 class Jeft_AI 
 {
@@ -161,8 +234,8 @@ class Jeft_AI
             hitbox.setPoint(0, rotateV(TL,H)+position); hitbox.setPoint(1, rotateV(TR,H)+position); hitbox.setPoint(2, rotateV(BR,H)+position); hitbox.setPoint(3, rotateV(BL,H)+position);
             window.draw(hitbox);
 
-            maak_stip("WL", WL, 15, window);
-            maak_stip("WR", WR, 15, window);
+            maak_stip("WL", WL, 15, true, window);
+            maak_stip("WR", WR, 15, true, window);
         }
 
         bool check_colision()
@@ -205,6 +278,7 @@ int main()
         raampje.clear();
         
         dt = klok.restart().asSeconds(); 
+        maak_vierkant("test", sf::Vector2f{200,200}, to_rad(60.f), sf::Vector2f{100,20}, raampje);
         Jeft_AI_obj.move(raampje);
 
         Jeft_AI_obj.draw_HIM(raampje);
