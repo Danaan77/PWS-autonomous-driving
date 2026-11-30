@@ -9,8 +9,7 @@
 sf::Clock klok;
 float dt;
 float pi = 3.14159265359;
-sf::Vector2f screen = {1600.f, 1200.f};
-
+sf::Vector2f screen = {2560.f, 1440.f};
 
 struct eigenschappen
 {
@@ -18,19 +17,17 @@ struct eigenschappen
     float rotatie;
     sf::Vector2f afmetingen;
 };
-
 struct vorm
 {
     sf::ConvexShape vorm;
     std::vector <sf::Vector2f> punten;
 };
-struct muur_en_range 
+struct muur
 {
     vorm vorm;
     float range;
     eigenschappen eigenschappen;
 };
-
 struct projectie
 {
     float min;
@@ -67,6 +64,8 @@ sf::Vector2f multV(sf::Vector2f a, sf::Vector2f b)
     return {a.x * b.x,
             a.y * b.y};
 }
+
+sf::Vector2f screen_middle = multV(screen, sf::Vector2f{0.5f, 0.5f});
 
 sf::Vector2f rotateV(sf::Vector2f V, float hoek)
 {
@@ -122,7 +121,6 @@ std::vector <sf::Vector2f> get_axis(std::vector <sf::Vector2f> S1, std::vector <
     return normalV(axis);
 }
 
-
 projectie project(std::vector <sf::Vector2f> points, sf::Vector2f axis) //je projecteert het op de normaal, ofterwijl de lijn waar het licht loodrecht opvalt wanneer het paralel langs het figuur valt
 {
     float min = dot(points[0], axis); float max = min;
@@ -138,7 +136,7 @@ projectie project(std::vector <sf::Vector2f> points, sf::Vector2f axis) //je pro
     return {min, max};
 }
 
-bool coliding(muur_en_range S1, muur_en_range S2)
+bool coliding(muur S1, muur S2)
 {
     std::vector <sf::Vector2f> axis = get_axis(S1.vorm.punten, S2.vorm.punten);
 
@@ -175,7 +173,7 @@ void maak_stip(sf::Vector2f positie, float radius, bool fill, sf::RenderWindow& 
     window.draw(stip);
 }
 
-muur_en_range maak_vierkant(sf::Vector2f positie, float rotatie, sf::Vector2f afmetingen, sf::RenderWindow& window, std::string naam="muur")
+muur maak_vierkant(sf::Vector2f positie, float rotatie, sf::Vector2f afmetingen, sf::RenderWindow& window, std::string naam="muur")
 {
     sf::ConvexShape muur(4);
 
@@ -210,25 +208,23 @@ muur_en_range maak_vierkant(sf::Vector2f positie, float rotatie, sf::Vector2f af
     return {Shape, range, eigenschappen};
 }
 
-
-class Jeft_AI 
+class Jeft_AI
 {
     private: //private is van het object zelf en die kan je alleen aanpassen met functies uit public
-        sf::Texture Jeft_AI_texture;
-        sf::Sprite Jeft_AI_sprite;
-        sf::RectangleShape hitbox_rect;
-        sf::Vector2f position = {500.0f, 800.0f};
-        float Loc_width; float wanted_width = 30.f; float width;
-        float Loc_height; float wanted_height = 90.f; float height;
-        float left; float top;
+        sf::Texture Jeft_AI_texture; sf::Sprite Jeft_AI_sprite;
+        sf::Vector2f positie = screen_middle; float rotatie;
+        float wanted_width = 15.f; float width;
+        float wanted_height = 30.f; float height;
+        sf::Vector2f afmetingen {width, height};
         sf::Vector2f TL; sf::Vector2f TR; sf::Vector2f BL; sf::Vector2f BR;
-        sf::ConvexShape hitbox; sf::ConvexShape rotated_hitbox; float colide_check_range;
+        sf::ConvexShape hitbox; float colide_check_range;
+        std::vector <sf::Vector2f> punten = {TL, TR, BL, BR};
         sf::Vector2f WL; sf::Vector2f WR;
         float SL=0; float SR=0;
         float AL=0; float AR=0;
         float D; float r; float H; float dH; sf::Vector2f M;
         sf::Vector2f ER; sf::Vector2f EL;
-        muur_en_range player;
+        muur player {{hitbox, punten}, colide_check_range, {positie, rotatie, afmetingen}};
 
     public: //functies uit public kunnen worden gecalld vanuit main()
         Jeft_AI() 
@@ -241,33 +237,39 @@ class Jeft_AI
 
             //dit voelt zo scuffed, maar het werkt en ik ben bang om het aan te raken
             sf::FloatRect Loc_bounds = Jeft_AI_sprite.getLocalBounds();
-            Loc_width = Loc_bounds.width;
-            Loc_height = Loc_bounds.height;
-            Jeft_AI_sprite.setScale(sf::Vector2f(wanted_width / Loc_width, wanted_height / Loc_height));
-            sf::Vector2f sprite_middle = position + sf::Vector2f {Loc_width/2,Loc_height/2};
-            Jeft_AI_sprite.setOrigin(Loc_bounds.left + Loc_width / 2.f, Loc_bounds.top + Loc_height / 2.f);
-            Jeft_AI_sprite.setPosition(position);
+            Jeft_AI_sprite.setScale(sf::Vector2f(wanted_width / Loc_bounds.width, wanted_height / Loc_bounds.height));
+            
+            sf::Vector2f sprite_middle = sf::Vector2f {Loc_bounds.width/2.f,Loc_bounds.height/2.f};
+            Jeft_AI_sprite.setOrigin(sprite_middle);
+            Jeft_AI_sprite.setPosition(positie);
             Jeft_AI_sprite.setRotation(0.f); 
+
+            float left; float top;
 
             sf::FloatRect bounds = Jeft_AI_sprite.getGlobalBounds();
             width = bounds.width;
             height = bounds.height;
-            left = bounds.left - position.x;
-            top = bounds.top - position.y;
-
-            hitbox_rect.setSize({width,height});
+            afmetingen = {width, height};
+            left = bounds.left - positie.x;
+            top = bounds.top - positie.y;
 
             TL = {left, top}; TR = {left+width, top}; BL = {left,top+height}; BR = {left+width,top+height};
             hitbox.setPointCount(4); hitbox.setFillColor(sf::Color::Red);
 
+            for (int i=0; i < hitbox.getPointCount(); i++)
+            {
+                punten[i] = hitbox.getPoint(i);
+            }
+
             colide_check_range = magV(TL) + 5; //distance to random point, same for all, because square
 
+            WL = positie + rotateV({-D * 0.5f, -height * 0.5f}, to_rad(Jeft_AI_sprite.getRotation()));
+            WR = positie + rotateV({D * 0.5f, -height * 0.5f}, to_rad(Jeft_AI_sprite.getRotation()));
+           
             H = std::atan2(WR.y - WL.y,
                            WR.x - WL.x);
 
-            WL = position + rotateV({-D * 0.5f, -height * 0.5f}, H);
-            WR = position + rotateV({D * 0.5f, -height * 0.5f}, H);
-
+            player = {{hitbox, punten}, colide_check_range, {positie, rotatie, afmetingen}};
         }
 
         void move(sf::RenderWindow& window) //voor vrijving kan ik de rotatie van de auto vergelijken met dH en daarmee SR of SL verminderen
@@ -295,7 +297,7 @@ class Jeft_AI
             AL = SL * dev_speed * dt;
             AR = SR * dev_speed * dt;
 
-            position = Jeft_AI_sprite.getPosition();
+            positie = Jeft_AI_sprite.getPosition();
 
             D = width;
 
@@ -305,7 +307,7 @@ class Jeft_AI
 
             if (std::abs(dH) < 0.0001f)
             {
-                position += rotateV({0.f, -AL}, H);
+                positie += rotateV({0.f, -AL}, H);
             }
             else
             {
@@ -319,36 +321,32 @@ class Jeft_AI
                 H = std::atan2(ER.y - EL.y,
                                ER.x - EL.x);
 
-                position = multV(ER + EL, sf::Vector2f{0.5f,0.5f}) + rotateV({0.f, height * 0.5f}, H);
+                positie = multV(ER + EL, sf::Vector2f{0.5f,0.5f}) + rotateV({0.f, height * 0.5f}, H);
             }
 
-            WL = position + rotateV({-D * 0.5f, -height * 0.5f}, H);
-            WR = position + rotateV({D * 0.5f, -height * 0.5f}, H);
+            WL = positie + rotateV({-D * 0.5f, -height * 0.5f}, H);
+            WR = positie + rotateV({D * 0.5f, -height * 0.5f}, H);
 
             Jeft_AI_sprite.setRotation(to_deg(H));
-            Jeft_AI_sprite.setPosition(position);
+            Jeft_AI_sprite.setPosition(positie);
 
-            hitbox_rect.setPosition(position);
-            hitbox_rect.setRotation(to_deg(H));
-
-            hitbox.setPoint(0, rotateV(TL,H)+position); hitbox.setPoint(1, rotateV(TR,H)+position); hitbox.setPoint(2, rotateV(BR,H)+position); hitbox.setPoint(3, rotateV(BL,H)+position);
+            hitbox.setPoint(0, rotateV(TL,H)+positie); hitbox.setPoint(1, rotateV(TR,H)+positie); hitbox.setPoint(2, rotateV(BR,H)+positie); hitbox.setPoint(3, rotateV(BL,H)+positie);
             window.draw(hitbox);
 
             maak_stip(WL, 15, true, window, "WL");
             maak_stip(WR, 15, true, window, "WR");
 
-            std::vector <sf::Vector2f> punten(hitbox.getPointCount());
             for (int i=0; i < hitbox.getPointCount(); i++)
             {
                 punten[i] = hitbox.getPoint(i);
             }
 
             vorm Shape = {hitbox, punten};
-            eigenschappen eigenschappen = {hitbox_rect.getPosition(), hitbox_rect.getRotation(), {width, height}};
+            eigenschappen eigenschappen = {Jeft_AI_sprite.getPosition(), Jeft_AI_sprite.getRotation(), {width, height}};
             player = {Shape, colide_check_range, eigenschappen};
         }
 
-        bool check_colision(std::vector <muur_en_range> colidebles)
+        bool check_colision(std::vector <muur> colidebles)
         {
             for (int i=0; i < colidebles.size(); i++)
             {
@@ -357,7 +355,6 @@ class Jeft_AI
                 {
                     if (coliding(colidebles[i], player) == true)
                     {
-                        std::cout << "COLLISION!!!!";
                         return true;
                     }
                 }
@@ -369,15 +366,6 @@ class Jeft_AI
         {
             window.draw(Jeft_AI_sprite);
             maak_stip(Jeft_AI_sprite.getPosition(), colide_check_range, false, window);
-        }
-        void Rotate(float dt)
-        { 
-            Jeft_AI_sprite.rotate(dt);
-        }
-
-        float GetRotation()
-        {
-            return Jeft_AI_sprite.getRotation();
         }
 };
 
@@ -392,11 +380,13 @@ int main()
     );
     Jeft_AI Jeft_AI_obj;
 
-    sf::Vector2f regios = {5.f, 4.f};
+    sf::Vector2f regios = {30.f, 30.f};
     int aantal_muren = regios.x * regios.y;
     sf::Vector2f regio = {screen.x/regios.x, screen.y/regios.y};
 
-    std::vector <eigenschappen> muren(aantal_muren);
+    eigenschappen spawn_area = {screen_middle, 0, {100, 100}};
+
+    std::vector <eigenschappen> muren;
 
     for (float i=0; i < regios.x; i++)
     {
@@ -406,12 +396,13 @@ int main()
             float rotatie =  to_rad(random(0,0));
             sf::Vector2f afmeting = {random(10, to_int(regio.x *0.5)),random(10, to_int(regio.y *0.5))};
 
-            muren[i*regios.y + j] = {positie, rotatie, afmeting};
+            if (!coliding(maak_vierkant(spawn_area.positie, spawn_area.rotatie, spawn_area.afmetingen, raampje), maak_vierkant(positie, rotatie, afmeting, raampje)))  {
+                muren.push_back({positie, rotatie, afmeting});
+            }
         }
     }
 
-    std::vector <muur_en_range> colidebles(aantal_muren);
-    int colideble;
+    std::vector <muur> colidebles;
 
     while (raampje.isOpen())
     {
@@ -425,11 +416,9 @@ int main()
         dt = klok.restart().asSeconds(); 
         Jeft_AI_obj.move(raampje);
 
-        colideble = 0;
-
+    
         for (int i=0; i < muren.size(); i++)
-            {colidebles[colideble] = maak_vierkant(muren[i].positie, muren[i].rotatie, muren[i].afmetingen, raampje);
-             colideble++;}
+            {colidebles.push_back(maak_vierkant(muren[i].positie, muren[i].rotatie, muren[i].afmetingen, raampje));}
     
         Jeft_AI_obj.check_colision(colidebles);
         Jeft_AI_obj.draw_HIM(raampje);
