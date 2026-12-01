@@ -13,7 +13,6 @@ from gymnasium import spaces
 
 pygame.init()
 
-
 screen = pygame.display.set_mode((640,640))
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +34,8 @@ class JeftAI():
     def __init__(self, y=400, x=screen.get_width()/2, v=0):
         self.y = y
         self.x = x
+        self.n1 = 0
+        self.n2 = 0
         self.v = v
         self.reward = 0
         self.death_tim = 0
@@ -43,7 +44,15 @@ class JeftAI():
         screen.blit(Jeft_AI, (self.x, self.y))
 
     def get_state(self):
-        return self.x, self.v, dt
+
+        if self.x<=0:
+            self.n1=0
+            self.n2=self.x
+        if self.x>0:
+            self.n1=self.x
+            self.n2=0
+
+        return self.n1, self.n2, self.v, dt
 
     def move(self, action=0):
 
@@ -125,7 +134,7 @@ class Enviorment():
 
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(1,), dtype=np.float32)
 
-        self.brain = Agent(input_dims=[3], env=self, n_actions=1)
+        self.brain = Agent(input_dims=[4], env=self, n_actions=1)
     
     def level_1(self):
         screen.fill((200,150,200))
@@ -149,8 +158,13 @@ class Enviorment():
 
                 self.brain.remember(Jeeft.state, Jeeft.action, Jeeft.reward, Jeeft.next_state, Jeeft.done)
 
-        print(f"State: {self.agents[0].state}, A: {self.agents[0].action}, R: {self.agents[0].reward}")
+        #print(f"State: {self.agents[0].state}, A: {self.agents[0].action}, R: {self.agents[0].reward}")
         self.brain.learn()
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_s]:
+            self.brain.save_model()
+        if keys[pygame.K_l]:
+            self.brain.load_models()
 
     def run_level(self):
 

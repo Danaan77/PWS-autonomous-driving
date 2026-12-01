@@ -5,8 +5,6 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.distributions.normal import Normal
 import os
-
-
 class ReplayBuffer():
     def __init__(self, max_size, input_shape, n_actions): #Ik maak een doos
         self.mem_size = max_size
@@ -176,20 +174,22 @@ class ActorNetwork(nn.Module):
         self.load_state_dict(T.load(self.checkpoint_file))
 
 class Agent():
-    def __init__(self, alpha=0.0003, beta=0.0003, input_dims=[8], env=None, gamma=0.99, n_actions=2, max_size=100000, tau=0.005, layer1_size=256, layer2_size=256, batch_size=256, reward_scale=2):
+    def __init__(self, alpha=0.0003, beta=0.0003, input_dims=[8], env=None, chkpt_dir="checkpoint", gamma=0.99, n_actions=2, max_size=100000, tau=0.005, layer1_size=256, layer2_size=256, batch_size=256, reward_scale=2):
         self.gamma = gamma
         self.tau = tau
         self.memory = ReplayBuffer(max_size, input_dims, n_actions)
         self.batch_size = batch_size
         self.n_actions = n_actions
+        self.chkpt_dir = chkpt_dir
+        os.makedirs(self.chkpt_dir, exist_ok=True)
 
-        self.actor = ActorNetwork(alpha, input_dims, n_actions=n_actions, name='actor', max_action=env.action_space.high)
+        self.actor = ActorNetwork(alpha, input_dims, n_actions=n_actions, name='actor', max_action=env.action_space.high, chkpt_dir=chkpt_dir)
 
-        self.critic_1 = CriticNetwork(beta, input_dims, n_actions=n_actions, name='critic_1')
-        self.critic_2 = CriticNetwork(beta, input_dims, n_actions=n_actions, name='critic_2')
+        self.critic_1 = CriticNetwork(beta, input_dims, n_actions=n_actions, name='critic_1', chkpt_dir=chkpt_dir)
+        self.critic_2 = CriticNetwork(beta, input_dims, n_actions=n_actions, name='critic_2', chkpt_dir=chkpt_dir)
 
-        self.value = ValueNetwork(beta, input_dims, name='value')
-        self.target_value = ValueNetwork(beta, input_dims, name='target_value')
+        self.value = ValueNetwork(beta, input_dims, name='value', chkpt_dir=chkpt_dir)
+        self.target_value = ValueNetwork(beta, input_dims, name='target_value', chkpt_dir=chkpt_dir)
 
         self.scale = reward_scale
         self.update_network_parameters(tau=1)
@@ -225,13 +225,16 @@ class Agent():
         self.target_value.save_checkpoint()
         self.critic_1.save_checkpoint()
         self.critic_2.save_checkpoint()
+        print('.....models saved.....')
 
     def load_models(self):
+        print('.....loading models.....')
         self.actor.load_checkpoint()
         self.value.load_checkpoint()
         self.target_value.load_checkpoint()
         self.critic_1.load_checkpoint()
         self.critic_2.load_checkpoint()
+        print('.....models loaded.....')
 
     def learn(self):
         if self.memory.mem_cntr < self.batch_size:
