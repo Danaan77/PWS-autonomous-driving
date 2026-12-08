@@ -4,7 +4,9 @@
             "name": "x64-MSVC",
             "includePath": [
                 "${workspaceFolder}/**",
-                "C:/Users/danie/OneDrive/Documents/PWS-autonomous-driving/PWS/Cpp digitale omgeving/sorcecode/SFML-2.6.2-windows-vc17-64-bit/SFML-2.6.2/include"
+                "C:/Users/danie/OneDrive/Documents/PWS-autonomous-driving/PWS/Cpp digitale omgeving/sorcecode/SFML-2.6.2-windows-vc17-64-bit/SFML-2.6.2/include",
+                "C:/Users/danie/OneDrive/Documents/PWS-autonomous-driving/extern/pybind11/include",
+                "C:/Users/danie/AppData/Local/Python/pythoncore-3.14-64/Include"
             ],
             "defines": [
                 "_DEBUG",
