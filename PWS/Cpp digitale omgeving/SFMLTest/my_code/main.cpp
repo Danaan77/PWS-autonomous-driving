@@ -460,6 +460,11 @@ void draw_shapes(std::vector <muur>& muren, std::vector <sf::Vector2f>& punten, 
                 huidige_punten = {};
                 lijnen = {};
             }
+            else{
+                punten = {};
+                huidige_punten = {};
+                lijnen = {};
+            }
         }
         if (lijn){
             punten = {};
@@ -501,7 +506,11 @@ void draw_shapes(std::vector <muur>& muren, std::vector <sf::Vector2f>& punten, 
 }
 
 sf::Vector2f screen_middle = multV(screen, sf::Vector2f{0.5f, 0.5f});
-muur spawn_area = maak_vierkant(screen_middle, 0, {100, 100});
+
+muur spawn_area1 = maak_vierkant(screen_middle, 0, {100, 100});
+muur spawn_area2 = maak_vierkant({200,screen_middle.y}, 0, {100, 100});
+muur spawn_area3 = maak_vierkant({screen.x-200, screen_middle.y}, 0, {100, 100});
+std::vector <muur> my_spawn = {spawn_area1, spawn_area2, spawn_area3};
 class Jeft_Agent
 {
     private:
@@ -539,7 +548,14 @@ class Jeft_Agent
         {
             Agent.attr("save_model")();
         }
-                
+        
+        void special_save()
+        {
+            Agent.attr("save_model")(
+                py::arg ("chkpt_dir") = "special_checkpoints"
+            );
+        }
+
         void load_models()
         {
             Agent.attr("load_models")();
@@ -555,6 +571,7 @@ class Jeft_AI
 {
     private: //private is van het object zelf en die kan je alleen aanpassen met functies uit public
         sf::Texture Jeft_AI_texture; sf::Sprite Jeft_AI_sprite;
+        muur spawn = my_spawn[to_int(random(0,10))%3];
         sf::Vector2f positie = screen_middle; float rotatie=0.f;
         const float wanted_width = 15.f; float width;
         const float wanted_height = 30.f; float height;
@@ -570,7 +587,7 @@ class Jeft_AI
         properties eigenschappen {positie, rotatie, afmetingen, colide_check_range};
         std::vector <sensor> sensoren;
         speler player {Shape, eigenschappen, sensoren};
-        bool terminated=false; float reward=0.f;
+        bool terminated=false; float reward=0.f; std::vector <sf::Vector2f> pos_his; int ago=0; int ago_amount=20;
 
     public: //functies uit public kunnen worden gecalld vanuit main()
         Jeft_AI() 
@@ -606,11 +623,11 @@ class Jeft_AI
                 punten[i] = hitbox.getPoint(i);
             }
 
-            int spawn_range_x = (to_int(spawn_area.eigenschappen.afmetingen.x) - height) /2;
-            int spawn_range_y = (to_int(spawn_area.eigenschappen.afmetingen.y) - height) /2;
+            int spawn_range_x = (to_int(spawn.eigenschappen.afmetingen.x) - height) /2;
+            int spawn_range_y = (to_int(spawn.eigenschappen.afmetingen.y) - height) /2;
 
-            positie = spawn_area.eigenschappen.positie + sf::Vector2f{random(-spawn_range_x, spawn_range_x), random(-spawn_range_y, spawn_range_y)};
-            rotatie = random(-45, 45);
+            positie = spawn.eigenschappen.positie + sf::Vector2f{random(-spawn_range_x, spawn_range_x), random(-spawn_range_y, spawn_range_y)};
+            rotatie = random(-45+dt, 45+dt);
 
             Jeft_AI_sprite.setPosition(positie);
             Jeft_AI_sprite.setRotation(rotatie);
@@ -634,6 +651,13 @@ class Jeft_AI
                 {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 60.f},
                 {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 180.f},
         };
+
+        /*
+        float sensoren_wanted = 40.f;
+        for (int i=0; i<sensoren_wanted; i++){
+            sensoren.push_back({positie + rotateV(sf::Vector2f {0.f, 0.f},rotatie), rotateV(sf::Vector2f {0.f, 0.f},rotatie), 360.f/sensoren_wanted*i});
+        }
+        */
 
         player = {Shape, eigenschappen, sensoren};
         }
@@ -664,7 +688,7 @@ class Jeft_AI
                 SR *= speed * dt;
             }
             else{
-                SL = actie[0]*speed*dt; SR = actie[1]*speed*dt;
+                SL = actie[0]*speed*dt; SR = SL + actie[1]*0.14*speed*dt;
             }
 
             positie = Jeft_AI_sprite.getPosition();
@@ -722,9 +746,21 @@ class Jeft_AI
 
             player = {Shape, eigenschappen, sensoren};
 
-            if (SR<0.7*speed || SL<0.7*speed) reward -= 200;
-            if (SR+0.2*speed>SL && SR-0.2*speed<SL) reward += 300;
-            //reward += std::max(SR,SL)*10;
+
+            if (pos_his.size() != ago_amount){
+                for (int i=0; i<ago_amount; i++){
+                    pos_his.push_back(positie);
+                }
+            }
+
+            reward += (pythagoras(pos_his[ago], positie)/(speed*dt)/ago_amount)*3.5f;
+            pos_his[ago] = positie;
+            ago++;
+            ago %= ago_amount;
+
+            if (SR<0.75*speed*dt || SL<0.75*speed*dt) reward -= 1.5f;
+            if (SR<0 || SL<0) reward -= 4.f;
+            if (SR+0.01*speed*dt>SL && SR-0.01*speed*dt<SL) reward += 1.0f;
 
             return reward;
         }
@@ -739,7 +775,7 @@ class Jeft_AI
                     if (coliding(colidebles[i], muur {player.vorm, player.eigenschappen}) == true)
                     {
                         terminated=true;
-                        reward -= 500;
+                        reward -= 6.f;
                         return true;
                     }
                 }
@@ -754,7 +790,7 @@ class Jeft_AI
             std::vector <float> state;
             intersect S_M;
             sf::Vector2f ray_einde;
-            float sensor_range = 300;
+            float sensor_range = 300.f;
             float shortest_shortest_D=sensor_range;
 
             for (int i=0; i<sensoren.size(); i++){
@@ -779,18 +815,18 @@ class Jeft_AI
                     window.draw(maak_lijn(sensoren[i].positie, colision_points[i], sf::Color::Red).Shape);
             }
 
-            reward += shortest_shortest_D*4;
+            reward += std::min(shortest_shortest_D/sensor_range*2.f, 1.5f);
 
             return state;
         }
 
         void reset(sf::RenderWindow& window)
         {
-            int spawn_range_x = (to_int(spawn_area.eigenschappen.afmetingen.x) - height) /2;
-            int spawn_range_y = (to_int(spawn_area.eigenschappen.afmetingen.y) - height) /2;
+            int spawn_range_x = (to_int(spawn.eigenschappen.afmetingen.x) - height) /2.f;
+            int spawn_range_y = (to_int(spawn.eigenschappen.afmetingen.y) - height) /2.f;
 
-            positie = spawn_area.eigenschappen.positie + sf::Vector2f{random(-spawn_range_x, spawn_range_x), random(-spawn_range_y, spawn_range_y)};
-            rotatie = random(-45, 45);
+            positie = spawn.eigenschappen.positie + sf::Vector2f{random(-spawn_range_x, spawn_range_x), random(-spawn_range_y, spawn_range_y)};
+            rotatie = random(-45+dt, 45+dt);
 
             Jeft_AI_sprite.setPosition(positie);
             Jeft_AI_sprite.setRotation(rotatie);
@@ -809,7 +845,7 @@ class Jeft_AI
         {
             window.draw(Jeft_AI_sprite);
             if (debug) window.draw(maak_stip(Jeft_AI_sprite.getPosition(), colide_check_range, false));
-            reward=0;
+            reward=0.f;
         }
 };
 
@@ -827,7 +863,7 @@ int main()
         "raampje"
     );
     
-int jefts_wanted = 80;
+int jefts_wanted = 100;
 
 std::vector<Jeft_AI> Jeefts;
 Jeefts.reserve(jefts_wanted);
@@ -866,9 +902,11 @@ for (int i=0; i < jefts_wanted; i++){
 
                 muur muurtje = maak_vierkant(positie, rotatie, afmeting);
 
-                if (!coliding(spawn_area, muurtje)) {
-                    muren.push_back(muurtje);
-                    bounding_stippen.push_back(maak_stip(muurtje.eigenschappen.positie, muurtje.eigenschappen.range, false));
+                for (muur spawn : my_spawn){ 
+                    if (!coliding(spawn, muurtje)){
+                        muren.push_back(muurtje);
+                        bounding_stippen.push_back(maak_stip(muurtje.eigenschappen.positie, muurtje.eigenschappen.range, false));
+                    }
                 }
             }
         }
@@ -922,10 +960,10 @@ for (int i=0; i < jefts_wanted; i++){
         Jeft_brain.learn();
 
         tijd += dt;
-        if (tijd>30.f+iteratie || all_terminated){
+        if (tijd>120.f || all_terminated){
             tijd=0;
-            iteratie+=5;
-            Jeft_brain.save_models();
+            iteratie+=1;
+            if (iteratie > 3) Jeft_brain.save_models();
             if (AI) for (Jeft_AI& Jeeft : Jeefts){
                 Jeeft.reset(raampje);
             }
@@ -945,7 +983,7 @@ for (int i=0; i < jefts_wanted; i++){
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::R)){
             if (AI) for (Jeft_AI& Jeeft : Jeefts){
                 Jeeft.reset(raampje);
-                iteratie+=5;
+                iteratie+=1;
             }
         }
         raampje.display();

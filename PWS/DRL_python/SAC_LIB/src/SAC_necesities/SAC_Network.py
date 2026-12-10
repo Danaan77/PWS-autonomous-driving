@@ -176,7 +176,7 @@ class ActorNetwork(nn.Module):
         self.load_state_dict(T.load(self.checkpoint_file))
 
 class Agent():
-    def __init__(self, alpha=0.0003, beta=0.0003, input_dims=[5], env=None, chkpt_dir="checkpoint", gamma=0.99, n_actions=2, max_size=100000, tau=0.005, layer1_size=256, layer2_size=256, batch_size=256, reward_scale=2, max_action=1):
+    def __init__(self, alpha=0.0003, beta=0.0003, input_dims=[40], env=None, chkpt_dir="checkpoint", gamma=0.985, n_actions=2, max_size=100000, tau=0.005, layer1_size=256, layer2_size=256, batch_size=256, reward_scale=2, max_action=1):
         self.gamma = gamma
         self.tau = tau
         self.memory = ReplayBuffer(max_size, input_dims, n_actions)
