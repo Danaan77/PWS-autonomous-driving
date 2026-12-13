@@ -23,6 +23,7 @@ sf::Mouse muis;
 bool L_being_pressed=false;
 bool R_being_pressed=false;
 bool Z_pressed;
+bool keys=true;
 bool lijn=true;
 bool convex=false;
 bool random_squares=false;
@@ -480,7 +481,7 @@ void draw_shapes(std::vector <muur>& muren, std::vector <sf::Vector2f>& punten, 
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::X)){
         if (punten.size()==0) {convex = false; lijn = true;}
     }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Z) && !Z_pressed){
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Z) && !Z_pressed && keys){
         Z_pressed=true;
         if (lijn){
             if (!muren.empty()) {muren.pop_back(); 
@@ -497,10 +498,10 @@ void draw_shapes(std::vector <muur>& muren, std::vector <sf::Vector2f>& punten, 
 
     }
     if (!sf::Keyboard::isKeyPressed(sf::Keyboard::Z)) Z_pressed=false;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::S)){
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::S) && keys){
         save_shapes(muren, "vormen");
     }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::L)){
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::L) && keys){
         load_shapes(muren, "vormen");
     }
 }
@@ -522,7 +523,7 @@ class Jeft_Agent
             py::object AgentClass = py::module_::import("SAC_Network").attr("Agent");
 
             Agent = AgentClass(
-                py::arg("input_dims") = std::vector<int>{5},
+                py::arg("input_dims") = std::vector<int>{8},
                 py::arg("n_actions") = 2
             );
         }
@@ -587,6 +588,7 @@ class Jeft_AI
         properties eigenschappen {positie, rotatie, afmetingen, colide_check_range};
         std::vector <sensor> sensoren;
         speler player {Shape, eigenschappen, sensoren};
+        std::vector <float> state;
         bool terminated=false; float reward=0.f; std::vector <sf::Vector2f> pos_his; int ago=0; int ago_amount=20;
 
     public: //functies uit public kunnen worden gecalld vanuit main()
@@ -645,11 +647,12 @@ class Jeft_AI
         Shape = {hitbox, punten};
         eigenschappen = {positie, rotatie, afmetingen, colide_check_range};
         sensoren = {
-                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), -60.f},
-                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), -20.f},
-                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 20.f},
-                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 60.f},
-                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 180.f},
+                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), -80.f},
+                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), -25.f},
+                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 0.f},
+                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 25.f},
+                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 80.f},
+                {positie + rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), rotateV(sf::Vector2f {0.f, -height / 2.f},rotatie), 180.f}
         };
 
         /*
@@ -688,10 +691,11 @@ class Jeft_AI
                 SR *= speed * dt;
             }
             else{
-                SL = actie[0]*speed*dt; SR = SL + actie[1]*0.14*speed*dt;
+                SL = actie[0]*speed*dt; SR = SL + actie[1]*0.2*speed*dt;
             }
 
             positie = Jeft_AI_sprite.getPosition();
+            H = to_rad(Jeft_AI_sprite.getRotation());
 
             D = width;
 
@@ -790,7 +794,7 @@ class Jeft_AI
             std::vector <float> state;
             intersect S_M;
             sf::Vector2f ray_einde;
-            float sensor_range = 300.f;
+            float sensor_range = 1000.f;
             float shortest_shortest_D=sensor_range;
 
             for (int i=0; i<sensoren.size(); i++){
@@ -820,13 +824,25 @@ class Jeft_AI
             return state;
         }
 
+        std::vector <float> get_state(const std::vector<muur> &muur, sf::RenderWindow &window)
+        {
+            std::vector <float> sensoren = raycast(muur, window);
+            std::vector <float> wiel_snelheden = {SR, SL};
+            
+            std::vector <float> state;
+            state.insert(state.end(), sensoren.begin(), sensoren.end());
+            state.insert(state.end(), wiel_snelheden.begin(), wiel_snelheden.end());
+
+            return state;
+        }
+
         void reset(sf::RenderWindow& window)
         {
             int spawn_range_x = (to_int(spawn.eigenschappen.afmetingen.x) - height) /2.f;
             int spawn_range_y = (to_int(spawn.eigenschappen.afmetingen.y) - height) /2.f;
 
             positie = spawn.eigenschappen.positie + sf::Vector2f{random(-spawn_range_x, spawn_range_x), random(-spawn_range_y, spawn_range_y)};
-            rotatie = random(-45+dt, 45+dt);
+            rotatie = random(0, 360);
 
             Jeft_AI_sprite.setPosition(positie);
             Jeft_AI_sprite.setRotation(rotatie);
@@ -947,10 +963,10 @@ for (int i=0; i < jefts_wanted; i++){
 
         if (AI) for (Jeft_AI& Jeeft : Jeefts){
             if (!Jeeft.termiated()){
-                state = Jeeft.raycast(muren, raampje);
+                state = Jeeft.get_state(muren, raampje);
                 actie = Jeft_brain.choose_action(state);
                 reward = Jeeft.move(actie, raampje);
-                new_state = Jeeft.raycast(muren, raampje);
+                new_state = Jeeft.get_state(muren, raampje);
                 terminated = Jeeft.check_colision(muren);
                 Jeeft.draw_HIM(raampje);
                 Jeft_brain.remember(state, actie, reward, new_state, terminated);
@@ -970,22 +986,29 @@ for (int i=0; i < jefts_wanted; i++){
 
         }
 
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::D)) drawing=true;
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::E)) drawing=false;
-        draw_shapes(muren, points, huidige_points, lijnen, last_first, raampje);
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::F10)) keys=false;
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::F8)) keys=true;
 
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::G)){
-            Jeft_brain.save_models();
-        }
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::H)){
-            Jeft_brain.load_models();
-        }
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::R)){
-            if (AI) for (Jeft_AI& Jeeft : Jeefts){
-                Jeeft.reset(raampje);
-                iteratie+=1;
+        if (keys == true){
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::D)) drawing=true;
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::E)) drawing=false;
+
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::G)){
+                Jeft_brain.save_models();
+            }
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::H)){
+                Jeft_brain.load_models();
+            }
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::R)){
+                if (AI) for (Jeft_AI& Jeeft : Jeefts){
+                    Jeeft.reset(raampje);
+                    iteratie+=1;
+                }
             }
         }
+
+        draw_shapes(muren, points, huidige_points, lijnen, last_first, raampje);
+
         raampje.display();
     };
 }
